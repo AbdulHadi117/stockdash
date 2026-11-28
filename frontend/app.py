@@ -4,6 +4,7 @@ import streamlit as st
 import auth
 from market_page import render_market
 from forecast_page import render_forecast
+from watchlist_page import render_watchlist
 
 st.set_page_config(page_title="StockDash", layout="wide")
 
@@ -73,4 +74,4 @@ with tab_market:
 with tab_forecast:
     render_forecast()
 with tab_watch:
-    st.info("Watchlist / Alerts: M6")
+    render_watchlist()
