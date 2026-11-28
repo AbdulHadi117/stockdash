@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -7,9 +9,18 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.limiter import limiter
-from app.routers import auth, market, forecasts
+from app.core.scheduler import start_scheduler, stop_scheduler
+from app.routers import alerts, auth, forecasts, market, watchlists
 
-app = FastAPI(title=settings.app_name)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler()
+    yield
+    stop_scheduler()
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -29,6 +40,9 @@ app.include_router(auth.router)
 app.include_router(market.router)
 app.include_router(market.market_router)
 app.include_router(forecasts.router)
+app.include_router(watchlists.router)
+app.include_router(alerts.router)
+
 
 @app.get("/health")
 def health(db: Session = Depends(get_db)):
