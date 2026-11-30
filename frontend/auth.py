@@ -68,9 +68,13 @@ def try_restore(cm) -> None:
     if not token:
         return  # cookie not loaded yet, or none exists
     st.session_state["restore_tried"] = True
-    r = requests.post(
-        f"{BACKEND_URL}/auth/refresh", json={"refresh_token": token}, timeout=TIMEOUT
-    )
+    try:
+        r = requests.post(
+            f"{BACKEND_URL}/auth/refresh", json={"refresh_token": token}, timeout=TIMEOUT
+        )
+    except requests.RequestException:
+        st.session_state["restore_tried"] = False
+        return
     if r.status_code == 200:
         _store(r.json())
     else:
@@ -78,25 +82,29 @@ def try_restore(cm) -> None:
 
 
 def login(email: str, password: str) -> str | None:
-    r = requests.post(
-        f"{BACKEND_URL}/auth/login",
-        json={"email": email, "password": password},
-        timeout=TIMEOUT,
-    )
+    try:
+        r = requests.post(
+            f"{BACKEND_URL}/auth/login",
+            json={"email": email, "password": password},
+            timeout=TIMEOUT,
+        )
+    except requests.RequestException:
+        return "Service unavailable. Try again shortly."
     if r.status_code == 200:
         _store(r.json())
         return None
     return _error(r)
 
-
 def register(email: str, password: str) -> str | None:
-    r = requests.post(
-        f"{BACKEND_URL}/auth/register",
-        json={"email": email, "password": password},
-        timeout=TIMEOUT,
-    )
+    try:
+        r = requests.post(
+            f"{BACKEND_URL}/auth/register",
+            json={"email": email, "password": password},
+            timeout=TIMEOUT,
+        )
+    except requests.RequestException:
+        return "Service unavailable. Try again shortly."
     return None if r.status_code == 201 else _error(r)
-
 
 def logout() -> None:
     token = st.session_state.get("refresh_token")
@@ -113,24 +121,37 @@ def logout() -> None:
     st.session_state["logged_out"] = True
 
 
+def _unavailable() -> requests.Response:
+    r = requests.Response()
+    r.status_code = 503
+    r.headers["Content-Type"] = "application/json"
+    r._content = b'{"detail": "Service unavailable. Try again shortly."}'
+    return r
+
+
 def api(method: str, path: str, **kwargs) -> requests.Response:
     """Authenticated call; refreshes once on 401."""
-
     timeout = kwargs.pop("timeout", TIMEOUT)
 
     def call() -> requests.Response:
         headers = {"Authorization": f"Bearer {st.session_state.get('access_token', '')}"}
-        return requests.request(
-            method, f"{BACKEND_URL}{path}", headers=headers, timeout=timeout, **kwargs
-        )
+        try:
+            return requests.request(
+                method, f"{BACKEND_URL}{path}", headers=headers, timeout=timeout, **kwargs
+            )
+        except requests.RequestException:
+            return _unavailable()
 
     r = call()
     if r.status_code == 401 and st.session_state.get("refresh_token"):
-        rr = requests.post(
-            f"{BACKEND_URL}/auth/refresh",
-            json={"refresh_token": st.session_state["refresh_token"]},
-            timeout=TIMEOUT,
-        )
+        try:
+            rr = requests.post(
+                f"{BACKEND_URL}/auth/refresh",
+                json={"refresh_token": st.session_state["refresh_token"]},
+                timeout=TIMEOUT,
+            )
+        except requests.RequestException:
+            return r
         if rr.status_code == 200:
             _store(rr.json())
             r = call()
