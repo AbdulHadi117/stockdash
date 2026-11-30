@@ -1,0 +1,12 @@
+[theme]
+base = "dark"
+primaryColor = "#857885"
+backgroundColor = "#553D36"
+secondaryBackgroundColor = "#684A52"
+textColor = "#FFFFFF"
+borderColor = "#857885"
+linkColor = "#D3C4D3"
+greenColor = "#6FCF97"
+redColor = "#F2C94C"      # st.error renders yellow
+yellowColor = "#FF8080"   # st.warning renders red
+blueColor = "#857885"     # st.info renders palette mauve
