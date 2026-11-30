@@ -1,13 +1,10 @@
 import datetime as dt
-import os
-
 import requests
 import streamlit as st
+from config import BACKEND_URL, TIMEOUT
 
-BACKEND_URL = os.getenv("BACKEND_URL", "http://backend:8000")
 COOKIE = "sd_refresh"
 COOKIE_DAYS = 7
-TIMEOUT = 10
 
 
 def _key(prefix: str) -> str:
@@ -52,7 +49,7 @@ def flush_cookie(cm) -> None:
 
 
 def clear_session() -> None:
-    for k in ("access_token", "refresh_token"):
+    for k in ("access_token", "refresh_token", "me_email", "alerts_n", "alerts_ts"):
         st.session_state.pop(k, None)
     st.session_state["pending_cookie_delete"] = True
 
