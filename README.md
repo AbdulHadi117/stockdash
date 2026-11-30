@@ -22,10 +22,11 @@ flowchart LR
 
 ## Features
 
-- Market tab: line/candlestick prices, date range, daily returns, rolling volatility (10/20/30/60 days), normalized multi-index comparison, stale-data notices.
-- Forecast tab: ARIMA (log-returns) or XGBoost, horizon 1-30 days, 95% interval, metrics vs naive baseline, saved history.
-- Watchlist / Alerts tab: named watchlists, price-above/below alerts evaluated daily, triggered alerts shown in-app.
+- Market page, three tabs: Market Data (summary + historical table), Price & Returns (line/candlestick, daily returns), Volatility & Comparison (rolling volatility 10/20/30/60 days, normalized multi-index comparison); stale-data notices.
+- Forecast Page: ARIMA (log-returns) or XGBoost, horizon 1-30 days, 95% interval, metrics vs naive baseline, saved history.
+- Watchlist / Alerts Page: named watchlists, price-above/below alerts evaluated daily, triggered alerts shown in-app.
 - Auth: register, login, logout, persistent session.
+- UI: sidebar navigation (st.navigation) with logo, user card, logout, backend status and latest data date; triggered-alert count in the nav label; centered login/register card with password-rule hints; dark theme from .streamlit/config.toml.
 - 15 symbols: AAPL, MSFT, GOOG, AMD, MU, SMCI, C, HPQ, ^GSPC, ^DJI, ^IXIC, ^GDAXI, ^FCHI, ^HSI, ^BSESN.
 
 ## Quick start
@@ -39,7 +40,7 @@ Prerequisites: Git and Docker (Compose v2). Nothing else is installed on the hos
 5. `docker compose up --build`
 6. Open http://localhost:8501 and register.
 
-On first start the backend runs migrations, seeds symbols, and fetches 5 years of daily prices in the background. This can take a few minutes depending on network; the Market tab shows a loading notice until data arrives. API docs: http://localhost:8000/docs
+On first start the backend runs migrations, seeds symbols, and fetches 5 years of daily prices in the background. This can take a few minutes depending on network; the Market page shows a loading notice until data arrives. API docs: http://localhost:8000/docs
 
 ## Configuration
 
@@ -47,6 +48,7 @@ On first start the backend runs migrations, seeds symbols, and fetches 5 years o
 |---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials (compose builds `DATABASE_URL`) |
 | `JWT_SECRET` | Token signing key, at least 32 characters |
+| `BACKEND_URL` | Frontend only; backend base URL, default http://backend:8000 (API_URL accepted as fallback) |
 | `SCHEDULER_ENABLED` | Optional, default `1`; add under backend `environment` in `docker-compose.yml` |
 | `BOOTSTRAP_ENABLED` | Optional, default `1`; same as above |
 
@@ -74,7 +76,7 @@ On first start the backend runs migrations, seeds symbols, and fetches 5 years o
 
 ## Security design
 
-- Passwords: bcrypt (cost 12), policy checks, uniform "Invalid credentials", 5 failed logins lock the account for 15 minutes.
+- Passwords: bcrypt (cost 12), policy checks, uniform "Invalid credentials", 5 failed logins lock the account for 15 minutes. Password policy: 8+ characters (max 72 bytes), letters and digits; rejects common words, sequences (abcd, 1234), 3+ repeated characters, repeated blocks, and the email name.
 - Tokens: 15-minute access JWT (HS256, pinned algorithm, required claims). Refresh tokens are opaque, stored hashed, rotated on every use; reuse revokes the whole token family.
 - Every user-owned query filters by `user_id`; other users' resources return 404.
 - Pydantic validation on all inputs, rate limiting (slowapi), security headers, no secrets in the repo, non-root containers, localhost-only ports.
@@ -95,22 +97,88 @@ On first start the backend runs migrations, seeds symbols, and fetches 5 years o
 - Refresh token cookie is JS-readable (HttpOnly/Secure need a reverse proxy with HTTPS).
 - Rate limits key on a shared client IP (the frontend container), so they are flood guards only.
 - Duplicate-email 409 allows enumeration; no email verification, password reset, or MFA; expired refresh tokens are not purged.
+- Runs locally with Docker Compose only; not deployed publicly. Streamlit Community Cloud hosts only the frontend, so it cannot run the backend, database or scheduler.
+- Widget selections (symbol, date range) reset when switching pages.
 
 ## Troubleshooting
 
 - Port in use: stop the process on 8000/8501 or change the published port in `docker-compose.yml`.
 - No data after first start: `docker compose logs backend` (look for `Bootstrap` lines), then run the manual ingest command.
 - Backend unhealthy: check `.env` values and that `JWT_SECRET` is at least 32 characters.
+- Frontend shows "Service unavailable": backend is down or unhealthy; check docker compose logs backend.
 
 ## Project structure
 
 ```
 stockdash/
-  docker-compose.yml  .env.example
-  backend/   Dockerfile  requirements.txt  alembic/
-    app/     main.py  cli.py  bootstrap.py
-             core/  models/  schemas/  services/  routers/
-    tests/
-  frontend/  Dockerfile  requirements.txt  app.py  auth.py
-             market_page.py  forecast_page.py  watchlist_page.py
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── README.md
+├── backend/
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   ├── alembic.ini
+│   ├── alembic/
+│   │   ├── env.py
+│   │   ├── script.py.mako
+│   │   └── versions/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── cli.py
+│   │   ├── bootstrap.py
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   ├── database.py
+│   │   │   ├── deps.py
+│   │   │   ├── errors.py
+│   │   │   ├── limiter.py
+│   │   │   ├── password_policy.py
+│   │   │   ├── scheduler.py
+│   │   │   └── security.py
+│   │   ├── models/
+│   │   │   ├── user.py
+│   │   │   ├── refresh_token.py
+│   │   │   ├── symbol.py
+│   │   │   ├── price.py
+│   │   │   ├── watchlist.py
+│   │   │   ├── alert.py
+│   │   │   └── forecast.py
+│   │   ├── routers/
+│   │   │   ├── auth.py
+│   │   │   ├── market.py
+│   │   │   ├── forecasts.py
+│   │   │   ├── watchlists.py
+│   │   │   └── alerts.py
+│   │   ├── schemas/
+│   │   │   ├── auth.py
+│   │   │   ├── market.py
+│   │   │   ├── forecast.py
+│   │   │   ├── watchlist.py
+│   │   │   └── alert.py
+│   │   └── services/
+│   │       ├── auth_service.py
+│   │       ├── ingestion.py
+│   │       ├── seed.py
+│   │       ├── forecasting.py
+│   │       ├── forecast_service.py
+│   │       └── alerts_service.py
+│   └── tests/
+│       ├── test_alerts.py
+│       └── test_forecasting.py
+└── frontend/
+    ├── Dockerfile
+    ├── requirements.txt
+    ├── app.py
+    ├── config.py
+    ├── auth.py
+    ├── auth_ui.py
+    ├── shell.py
+    ├── market_page.py
+    ├── forecast_page.py
+    ├── watchlist_page.py
+    ├── .streamlit/
+    │   └── config.toml
+    └── assets/
+        └── logo.svg
 ```
