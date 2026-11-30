@@ -11,16 +11,19 @@ from app.core.database import get_db
 from app.core.limiter import limiter
 from app.core.scheduler import start_scheduler, stop_scheduler
 from app.routers import alerts, auth, forecasts, market, watchlists
-
+from app.bootstrap import start_bootstrap
+from app.core.errors import register_error_handlers
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     start_scheduler()
+    start_bootstrap()
     yield
     stop_scheduler()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
+register_error_handlers(app)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
