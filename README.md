@@ -22,10 +22,21 @@ flowchart LR
 
 ## Features
 
-- Market page, three tabs: Market Data (summary + historical table), Price & Returns (line/candlestick, daily returns), Volatility & Comparison (rolling volatility 10/20/30/60 days, normalized multi-index comparison); stale-data notices.
+- Market page, three tabs: 
+  - Market Data (summary + historical table), 
+![MarketOverview](docs/screenshots/Market%20Overview.png)
+  - Price & Returns (line/candlestick, daily returns), 
+![Price&Returns](docs/screenshots/Price%20Returns.png)
+  - Volatility & Comparison (rolling volatility 10/20/30/60 days, normalized multi-index comparison); stale-data notices.
+![Volatitlity](docs/screenshots/Volatility%20Page.png)
+
 - Forecast Page: ARIMA (log-returns) or XGBoost, horizon 1-30 days, 95% interval, metrics vs naive baseline, saved history.
+![Forecast](docs/screenshots/Forecast.png)
 - Watchlist / Alerts Page: named watchlists, price-above/below alerts evaluated daily, triggered alerts shown in-app.
+![Watchlists](docs/screenshots/Watchlists.png)
+![Alerts](docs/screenshots/Alerts.png)
 - Auth: register, login, logout, persistent session.
+![Registeration](docs/screenshots/Registeration%20Card.png)
 - UI: sidebar navigation (st.navigation) with logo, user card, logout, backend status and latest data date; triggered-alert count in the nav label; centered login/register card with password-rule hints; dark theme from .streamlit/config.toml.
 - 15 symbols: AAPL, MSFT, GOOG, AMD, MU, SMCI, C, HPQ, ^GSPC, ^DJI, ^IXIC, ^GDAXI, ^FCHI, ^HSI, ^BSESN.
 
