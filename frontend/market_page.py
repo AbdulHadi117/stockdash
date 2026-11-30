@@ -9,6 +9,10 @@ import requests
 import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://backend:8000")
+def is_stale(d) -> bool:
+    if isinstance(d, str):
+        d = dt.date.fromisoformat(d[:10])
+    return (dt.date.today() - d).days > STALE_DAYS
 STALE_DAYS = 4
 
 
@@ -64,10 +68,22 @@ def render_market():
         return
     tickers = [s["ticker"] for s in symbols]
 
+    if not tickers:
+        fetch_symbols.clear()
+        fetch_summary.clear()
+        st.info("Market data is loading. First start can take a few minutes; refresh shortly.")
+        return    
+
     # Summary table
     try:
         summ = pd.DataFrame(fetch_summary())
-        if not summ.empty:
+        if summ.empty:
+            fetch_summary.clear()
+            st.info("Prices are loading. Refresh shortly.")
+        else:
+            stale = [t for t, d in zip(summ["ticker"], summ["as_of"]) if is_stale(d)]
+            if stale:
+                st.warning("Stale data (latest close older than 4 days): " + ", ".join(stale))
             summ = summ.rename(columns={
                 "ticker": "Ticker", "name": "Name", "as_of": "As of",
                 "close": "Close", "prev_close": "Prev close",
@@ -97,6 +113,7 @@ def render_market():
         st.error("Failed to load prices.")
         return
     if df.empty:
+        fetch_prices.clear()        
         st.warning("No data for this range.")
         return
 

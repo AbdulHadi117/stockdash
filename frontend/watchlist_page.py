@@ -5,8 +5,7 @@ import streamlit as st
 
 from auth import api
 from forecast_page import _err
-from market_page import fetch_summary, fetch_symbols
-
+from market_page import fetch_summary, fetch_symbols, is_stale
 
 def _v() -> int:
     return st.session_state.get("wl_v", 0)
@@ -50,6 +49,10 @@ def _watchlists():
     except Exception:
         st.warning("Prices unavailable.")
         summ, all_t = {}, []
+
+    stale = [t for t in tickers if summ.get(t, {}).get("as_of") and is_stale(summ[t]["as_of"])]
+    if stale:
+        st.warning("Stale data: " + ", ".join(stale))
 
     if tickers:
         rows = [

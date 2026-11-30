@@ -5,7 +5,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from auth import api
-from market_page import fetch_prices, fetch_symbols
+from market_page import fetch_prices, fetch_symbols, is_stale
+
 
 
 def _err(resp):
@@ -20,6 +21,8 @@ def _show_run(run: dict, key: str):
     pts = pd.DataFrame(run["points"])
     pts["date"] = pd.to_datetime(pts["date"])
     last = pd.to_datetime(run["params"]["last_date"])
+    if is_stale(last.date()):
+        st.warning(f"Based on data ending {last.date()}; stored prices may be stale.")    
     hist = fetch_prices(
         run["ticker"], (last - dt.timedelta(days=180)).date(), last.date()
     )
